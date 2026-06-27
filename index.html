@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FireWatch Alberta — Analyst Assistant</title>
+<style>
+  :root{
+    --ink:#1a1410;--muted:#7a6f64;--faint:#b3a896;--line:#e7e0d6;--bg:#f3efe8;
+    --fire:#c0392b;--fire2:#e8554a;--light:#2f6fa8;--human:#d98324;--ok:#3a7d44;
+    --bot:#fff;--user:#1f3a52;--flagbg:#fbeae8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);
+       background:var(--bg);height:100vh;display:flex;flex-direction:column}
+  /* header */
+  header{background:linear-gradient(135deg,#2a2520,#5a2a1e);color:#fff;padding:14px 22px;display:flex;align-items:center;gap:12px;flex-shrink:0}
+  header .logo{font-size:24px}
+  header h1{font-size:17px;font-weight:700}
+  header .sub{font-size:11.5px;color:#e9d8c6;margin-top:1px}
+  header .scope{margin-left:auto;font-size:10.5px;color:#f0a99f;text-align:right;line-height:1.4}
+  /* chat area */
+  .chat{flex:1;overflow-y:auto;padding:22px 0;}
+  .inner{max-width:780px;margin:0 auto;padding:0 18px;display:flex;flex-direction:column;gap:14px}
+  .msg{display:flex;gap:10px;max-width:88%}
+  .msg.bot{align-self:flex-start}
+  .msg.user{align-self:flex-end;flex-direction:row-reverse}
+  .avatar{width:30px;height:30px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .msg.bot .avatar{background:#fde3dd}
+  .msg.user .avatar{background:var(--user);color:#fff;font-size:12px;font-weight:700}
+  .bubble{background:var(--bot);border:1px solid var(--line);border-radius:4px 14px 14px 14px;padding:12px 15px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .msg.user .bubble{background:var(--user);color:#fff;border:none;border-radius:14px 4px 14px 14px}
+  .bubble h4{font-size:14px;margin-bottom:5px;color:var(--fire)}
+  .bubble .stat{font-variant-numeric:tabular-nums}
+  .bubble b{color:inherit}
+  .bubble .barrow{display:flex;align-items:center;gap:7px;margin:3px 0;font-size:12.5px}
+  .bubble .barrow .lbl{width:96px;text-align:right;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bubble .barrow .track{flex:1;background:#f0ece4;height:13px;border-radius:3px;overflow:hidden}
+  .bubble .barrow .bar{height:13px}
+  .bubble .barrow .pc{width:88px;color:var(--muted);font-size:11.5px;text-align:right}
+  .bubble .note{font-size:11.5px;color:var(--muted);margin-top:7px;border-top:1px dashed var(--line);padding-top:6px}
+  .bubble .flag{display:inline-block;background:var(--flagbg);color:var(--fire);font-size:11px;font-weight:700;padding:1px 7px;border-radius:4px}
+  .bubble .calm{display:inline-block;background:#eef5ee;color:var(--ok);font-size:11px;font-weight:700;padding:1px 7px;border-radius:4px}
+  .spark{display:block;margin:6px 0 2px;width:100%;height:40px}
+  /* chips */
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:2px}
+  .chip{background:#fff;border:1px solid var(--line);border-radius:18px;padding:6px 13px;font-size:12.5px;color:#5b5147;cursor:pointer;transition:.15s}
+  .chip:hover{border-color:var(--fire);color:var(--fire)}
+  /* input */
+  .composer{flex-shrink:0;border-top:1px solid var(--line);background:#fff;padding:12px 18px}
+  .composer .wrap2{max-width:780px;margin:0 auto;display:flex;gap:10px;align-items:flex-end}
+  #q{flex:1;border:1px solid var(--line);border-radius:22px;padding:11px 16px;font:15px inherit;resize:none;outline:none;max-height:120px}
+  #q:focus{border-color:var(--fire)}
+  #send{background:var(--fire);color:#fff;border:none;border-radius:50%;width:42px;height:42px;font-size:18px;cursor:pointer;flex-shrink:0}
+  #send:hover{background:#a93226}
+  .composer .hint{max-width:780px;margin:6px auto 0;font-size:10.5px;color:var(--faint);text-align:center}
+  /* region selector */
+  .regionbar{max-width:780px;margin:0 auto 4px;padding:0 18px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .regionbar select{border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:13px inherit;color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">🔥</span>
+  <div><h1>FireWatch Alberta — Analyst Assistant</h1>
+    <div class="sub">Ask about any of the 10 forest areas · grounded in the 2006–2025 record</div></div>
+  <div class="scope">FPA only · no cost · no forecast<br>every % carries its N</div>
+</header>
+
+<div class="chat" id="chat"><div class="inner" id="inner"></div></div>
+
+<div class="composer">
+  <div class="regionbar">Current area:
+    <select id="region"></select>
+    <span id="ctx"></span>
+  </div>
+  <div class="wrap2">
+    <textarea id="q" rows="1" placeholder="Ask me about Calgary wildfires…"></textarea>
+    <button id="send">↑</button>
+  </div>
+  <div class="hint">Rule-based assistant over the connected CSV · answers follow the FireWatch spec (median + p90, never a bare mean; causes shown with null share; FPA scope). Not a forecast.</div>
+</div>
+
+<script>
+const DATA = {"province": {"total_fires": 27828, "total_ha": 7298421, "human_pct": 60.7, "lightning_pct": 35.0, "top1_share": 97.0}, "regions": {"Peace River": {"count": 2522, "pct": 9.1, "total_ha": 256092, "median_ha": 0.07, "p90_ha": 2.4, "p99_ha": 419.5, "max_ha": 55179, "mean_ha": 101.5, "sizeclass": {"A": 1655, "B": 662, "C": 140, "D": 34, "E": 31}, "lightning_pct": 46.9, "human_pct": 47.9, "causes": [{"c": "Lightning", "n": 1184, "p": 46.9}, {"c": "Resident", "n": 417, "p": 16.5}, {"c": "Agriculture Industry", "n": 244, "p": 9.7}, {"c": "Power Line Industry", "n": 157, "p": 6.2}, {"c": "Forest Industry", "n": 141, "p": 5.6}, {"c": "Undetermined", "n": 121, "p": 4.8}, {"c": "Recreation", "n": 118, "p": 4.7}, {"c": "Incendiary", "n": 45, "p": 1.8}, {"c": "Oil & Gas Industry", "n": 26, "p": 1.0}, {"c": "Other Industry", "n": 20, "p": 0.8}, {"c": "Government", "n": 18, "p": 0.7}, {"c": "Railroad", "n": 15, "p": 0.6}, {"c": "Restart", "n": 8, "p": 0.3}, {"c": "Prescribed Fire", "n": 8, "p": 0.3}], "annual_count": {"2006": 147, "2007": 83, "2008": 119, "2009": 160, "2010": 196, "2011": 52, "2012": 193, "2013": 64, "2014": 132, "2015": 209, "2016": 124, "2017": 135, "2018": 119, "2019": 122, "2020": 54, "2021": 66, "2022": 125, "2023": 151, "2024": 112, "2025": 159}, "annual_ha": {"2006": 9247, "2007": 59, "2008": 1762, "2009": 3752, "2010": 414, "2011": 696, "2012": 15373, "2013": 53, "2014": 406, "2015": 4424, "2016": 328, "2017": 350, "2018": 5344, "2019": 55619, "2020": 9, "2021": 251, "2022": 98, "2023": 66528, "2024": 15591, "2025": 75788}, "ratio_c": 1.12, "ratio_h": 4.11, "mean_c": 126.1, "mean_h": 12805, "rec_c": 140.7, "rec_h": 52636, "flag_c": false, "flag_h": true, "lag_med": 0.8, "lag_cov": 63.7, "ac_fill": 47.9, "tc_fill": 44.5, "month": {"1": 78, "2": 75, "3": 53, "4": 168, "5": 399, "6": 530, "7": 594, "8": 321, "9": 116, "10": 88, "11": 45, "12": 55}, "peak_yr_h": "2025", "peak_yr_c": "2015"}, "Edson": {"count": 2313, "pct": 8.3, "total_ha": 277884, "median_ha": 0.01, "p90_ha": 0.8, "p99_ha": 148.8, "max_ha": 201913, "mean_ha": 120.1, "sizeclass": {"A": 1691, "B": 523, "C": 61, "D": 20, "E": 18}, "lightning_pct": 27.5, "human_pct": 62.3, "causes": [{"c": "Lightning", "n": 636, "p": 27.5}, {"c": "Recreation", "n": 422, "p": 18.2}, {"c": "Resident", "n": 370, "p": 16.0}, {"c": "Undetermined", "n": 206, "p": 8.9}, {"c": "Power Line Industry", "n": 193, "p": 8.3}, {"c": "Forest Industry", "n": 105, "p": 4.5}, {"c": "Incendiary", "n": 100, "p": 4.3}, {"c": "Railroad", "n": 75, "p": 3.2}, {"c": "Oil & Gas Industry", "n": 70, "p": 3.0}, {"c": "Other Industry", "n": 47, "p": 2.0}, {"c": "Agriculture Industry", "n": 43, "p": 1.9}, {"c": "Under Investigation", "n": 21, "p": 0.9}, {"c": "Government", "n": 17, "p": 0.7}, {"c": "Restart", "n": 8, "p": 0.3}], "annual_count": {"2006": 285, "2007": 99, "2008": 147, "2009": 137, "2010": 143, "2011": 110, "2012": 65, "2013": 85, "2014": 96, "2015": 126, "2016": 90, "2017": 93, "2018": 122, "2019": 67, "2020": 61, "2021": 175, "2022": 110, "2023": 89, "2024": 114, "2025": 99}, "annual_ha": {"2006": 22793, "2007": 28, "2008": 61, "2009": 1758, "2010": 127, "2011": 442, "2012": 34, "2013": 14, "2014": 465, "2015": 13790, "2016": 105, "2017": 45, "2018": 1187, "2019": 199, "2020": 9, "2021": 831, "2022": 59, "2023": 234559, "2024": 287, "2025": 1091}, "ratio_c": 0.87, "ratio_h": 5.66, "mean_c": 115.7, "mean_h": 13894, "rec_c": 100.7, "rec_h": 78646, "flag_c": false, "flag_h": true, "lag_med": 0.6, "lag_cov": 54.2, "ac_fill": 62.2, "tc_fill": 58.1, "month": {"1": 46, "2": 53, "3": 56, "4": 242, "5": 498, "6": 295, "7": 421, "8": 183, "9": 135, "10": 79, "11": 54, "12": 11}, "peak_yr_h": "2023", "peak_yr_c": "2006"}, "Calgary": {"count": 4442, "pct": 16.0, "total_ha": 5179, "median_ha": 0.01, "p90_ha": 0.1, "p99_ha": 4.9, "max_ha": 2420, "mean_ha": 1.2, "sizeclass": {"A": 4132, "B": 257, "C": 47, "D": 4, "E": 2}, "lightning_pct": 4.1, "human_pct": 94.1, "causes": [{"c": "Recreation", "n": 3498, "p": 78.7}, {"c": "Resident", "n": 392, "p": 8.8}, {"c": "Lightning", "n": 184, "p": 4.1}, {"c": "Incendiary", "n": 141, "p": 3.2}, {"c": "Undetermined", "n": 72, "p": 1.6}, {"c": "Power Line Industry", "n": 56, "p": 1.3}, {"c": "Railroad", "n": 27, "p": 0.6}, {"c": "Forest Industry", "n": 25, "p": 0.6}, {"c": "Other Industry", "n": 22, "p": 0.5}, {"c": "Oil & Gas Industry", "n": 10, "p": 0.2}, {"c": "Prescribed Fire", "n": 4, "p": 0.1}, {"c": "Under Investigation", "n": 4, "p": 0.1}, {"c": "Agriculture Industry", "n": 3, "p": 0.1}, {"c": "Restart", "n": 2, "p": 0.0}, {"c": "Government", "n": 2, "p": 0.0}], "annual_count": {"2006": 234, "2007": 235, "2008": 206, "2009": 262, "2010": 315, "2011": 240, "2012": 408, "2013": 377, "2014": 334, "2015": 232, "2016": 233, "2017": 265, "2018": 166, "2019": 119, "2020": 218, "2021": 173, "2022": 168, "2023": 90, "2024": 92, "2025": 75}, "annual_ha": {"2006": 27, "2007": 59, "2008": 55, "2009": 35, "2010": 29, "2011": 252, "2012": 50, "2013": 7, "2014": 9, "2015": 102, "2016": 60, "2017": 1659, "2018": 112, "2019": 43, "2020": 2447, "2021": 84, "2022": 16, "2023": 6, "2024": 65, "2025": 62}, "ratio_c": 0.39, "ratio_h": 0.17, "mean_c": 222.1, "mean_h": 259, "rec_c": 85.7, "rec_h": 44, "flag_c": false, "flag_h": false, "lag_med": 0.0, "lag_cov": 81.6, "ac_fill": 94.1, "tc_fill": 91.0, "month": {"1": 33, "2": 34, "3": 92, "4": 162, "5": 1219, "6": 282, "7": 750, "8": 826, "9": 564, "10": 126, "11": 54, "12": 22}, "peak_yr_h": "2020", "peak_yr_c": "2012"}, "Lac La Biche": {"count": 3515, "pct": 12.6, "total_ha": 206986, "median_ha": 0.1, "p90_ha": 2.1, "p99_ha": 350.0, "max_ha": 68023, "mean_ha": 58.9, "sizeclass": {"A": 2164, "B": 1098, "C": 151, "D": 56, "E": 46}, "lightning_pct": 26.8, "human_pct": 69.5, "causes": [{"c": "Incendiary", "n": 990, "p": 28.2}, {"c": "Lightning", "n": 941, "p": 26.8}, {"c": "Resident", "n": 783, "p": 22.3}, {"c": "Recreation", "n": 313, "p": 8.9}, {"c": "Undetermined", "n": 126, "p": 3.6}, {"c": "Power Line Industry", "n": 117, "p": 3.3}, {"c": "Agriculture Industry", "n": 85, "p": 2.4}, {"c": "Other Industry", "n": 58, "p": 1.7}, {"c": "Oil & Gas Industry", "n": 32, "p": 0.9}, {"c": "Government", "n": 29, "p": 0.8}, {"c": "Forest Industry", "n": 18, "p": 0.5}, {"c": "Railroad", "n": 14, "p": 0.4}, {"c": "Prescribed Fire", "n": 3, "p": 0.1}, {"c": "Restart", "n": 3, "p": 0.1}, {"c": "Under Investigation", "n": 3, "p": 0.1}], "annual_count": {"2006": 183, "2007": 151, "2008": 184, "2009": 202, "2010": 184, "2011": 216, "2012": 175, "2013": 145, "2014": 139, "2015": 236, "2016": 121, "2017": 66, "2018": 197, "2019": 146, "2020": 103, "2021": 215, "2022": 200, "2023": 194, "2024": 204, "2025": 254}, "annual_ha": {"2006": 980, "2007": 277, "2008": 611, "2009": 8399, "2010": 338, "2011": 1315, "2012": 1892, "2013": 270, "2014": 484, "2015": 62303, "2016": 331, "2017": 108, "2018": 13850, "2019": 1822, "2020": 56, "2021": 1481, "2022": 2225, "2023": 7935, "2024": 23929, "2025": 78379}, "ratio_c": 1.24, "ratio_h": 3.55, "mean_c": 175.8, "mean_h": 10349, "rec_c": 217.3, "rec_h": 36748, "flag_c": false, "flag_h": true, "lag_med": 0.5, "lag_cov": 74.3, "ac_fill": 69.4, "tc_fill": 45.5, "month": {"1": 21, "2": 18, "3": 45, "4": 885, "5": 973, "6": 436, "7": 546, "8": 246, "9": 133, "10": 131, "11": 53, "12": 18}, "peak_yr_h": "2025", "peak_yr_c": "2025"}, "Rocky": {"count": 1991, "pct": 7.2, "total_ha": 124873, "median_ha": 0.01, "p90_ha": 1.0, "p99_ha": 155.0, "max_ha": 59387, "mean_ha": 62.7, "sizeclass": {"A": 1452, "B": 439, "C": 65, "D": 16, "E": 19}, "lightning_pct": 24.8, "human_pct": 70.1, "causes": [{"c": "Recreation", "n": 540, "p": 27.1}, {"c": "Lightning", "n": 493, "p": 24.8}, {"c": "Resident", "n": 416, "p": 20.9}, {"c": "Power Line Industry", "n": 182, "p": 9.1}, {"c": "Incendiary", "n": 104, "p": 5.2}, {"c": "Undetermined", "n": 95, "p": 4.8}, {"c": "Oil & Gas Industry", "n": 72, "p": 3.6}, {"c": "Forest Industry", "n": 45, "p": 2.3}, {"c": "Agriculture Industry", "n": 14, "p": 0.7}, {"c": "Government", "n": 12, "p": 0.6}, {"c": "Other Industry", "n": 8, "p": 0.4}, {"c": "Restart", "n": 6, "p": 0.3}, {"c": "Prescribed Fire", "n": 3, "p": 0.2}, {"c": "Under Investigation", "n": 1, "p": 0.1}], "annual_count": {"2006": 200, "2007": 120, "2008": 122, "2009": 173, "2010": 76, "2011": 93, "2012": 98, "2013": 101, "2014": 82, "2015": 141, "2016": 96, "2017": 83, "2018": 58, "2019": 42, "2020": 59, "2021": 113, "2022": 78, "2023": 81, "2024": 85, "2025": 90}, "annual_ha": {"2006": 1121, "2007": 47, "2008": 77, "2009": 846, "2010": 58, "2011": 739, "2012": 408, "2013": 865, "2014": 9003, "2015": 95, "2016": 80, "2017": 1700, "2018": 2769, "2019": 20, "2020": 17, "2021": 321, "2022": 557, "2023": 92831, "2024": 13103, "2025": 216}, "ratio_c": 0.86, "ratio_h": 5.67, "mean_c": 99.5, "mean_h": 6244, "rec_c": 85.3, "rec_h": 35383, "flag_c": false, "flag_h": true, "lag_med": 0.7, "lag_cov": 59.6, "ac_fill": 69.8, "tc_fill": 64.2, "month": {"1": 23, "2": 16, "3": 39, "4": 215, "5": 564, "6": 218, "7": 326, "8": 243, "9": 152, "10": 90, "11": 37, "12": 6}, "peak_yr_h": "2023", "peak_yr_c": "2006"}, "Whitecourt": {"count": 1383, "pct": 5.0, "total_ha": 82174, "median_ha": 0.02, "p90_ha": 1.1, "p99_ha": 40.1, "max_ha": 66437, "mean_ha": 59.4, "sizeclass": {"A": 972, "B": 341, "C": 56, "D": 6, "E": 8}, "lightning_pct": 34.8, "human_pct": 60.4, "causes": [{"c": "Lightning", "n": 481, "p": 34.8}, {"c": "Recreation", "n": 206, "p": 14.9}, {"c": "Resident", "n": 191, "p": 13.8}, {"c": "Power Line Industry", "n": 184, "p": 13.3}, {"c": "Oil & Gas Industry", "n": 60, "p": 4.3}, {"c": "Undetermined", "n": 59, "p": 4.3}, {"c": "Forest Industry", "n": 56, "p": 4.0}, {"c": "Incendiary", "n": 49, "p": 3.5}, {"c": "Other Industry", "n": 46, "p": 3.3}, {"c": "Agriculture Industry", "n": 28, "p": 2.0}, {"c": "Government", "n": 12, "p": 0.9}, {"c": "Restart", "n": 5, "p": 0.4}, {"c": "Railroad", "n": 3, "p": 0.2}, {"c": "Under Investigation", "n": 3, "p": 0.2}], "annual_count": {"2006": 114, "2007": 60, "2008": 82, "2009": 118, "2010": 79, "2011": 55, "2012": 46, "2013": 49, "2014": 59, "2015": 97, "2016": 39, "2017": 29, "2018": 55, "2019": 46, "2020": 40, "2021": 127, "2022": 90, "2023": 59, "2024": 71, "2025": 68}, "annual_ha": {"2006": 1874, "2007": 47, "2008": 66, "2009": 4652, "2010": 212, "2011": 4690, "2012": 23, "2013": 116, "2014": 39, "2015": 70, "2016": 671, "2017": 11, "2018": 14, "2019": 67, "2020": 10, "2021": 55, "2022": 142, "2023": 66578, "2024": 30, "2025": 2804}, "ratio_c": 0.95, "ratio_h": 5.63, "mean_c": 69.2, "mean_h": 4109, "rec_c": 66, "rec_h": 23137, "flag_c": false, "flag_h": true, "lag_med": 0.7, "lag_cov": 59.1, "ac_fill": 59.0, "tc_fill": 54.2, "month": {"1": 22, "2": 12, "3": 30, "4": 124, "5": 355, "6": 205, "7": 274, "8": 162, "9": 61, "10": 51, "11": 21, "12": 9}, "peak_yr_h": "2023", "peak_yr_c": "2021"}, "Grande Prairie": {"count": 1885, "pct": 6.8, "total_ha": 154590, "median_ha": 0.02, "p90_ha": 1.3, "p99_ha": 76.1, "max_ha": 54956, "mean_ha": 82.0, "sizeclass": {"A": 1279, "B": 502, "C": 75, "D": 16, "E": 13}, "lightning_pct": 32.4, "human_pct": 62.6, "causes": [{"c": "Lightning", "n": 611, "p": 32.4}, {"c": "Resident", "n": 440, "p": 23.3}, {"c": "Recreation", "n": 243, "p": 12.9}, {"c": "Power Line Industry", "n": 129, "p": 6.8}, {"c": "Oil & Gas Industry", "n": 101, "p": 5.4}, {"c": "Agriculture Industry", "n": 92, "p": 4.9}, {"c": "Undetermined", "n": 69, "p": 3.7}, {"c": "Incendiary", "n": 66, "p": 3.5}, {"c": "Forest Industry", "n": 48, "p": 2.5}, {"c": "Other Industry", "n": 46, "p": 2.4}, {"c": "Under Investigation", "n": 15, "p": 0.8}, {"c": "Government", "n": 13, "p": 0.7}, {"c": "Restart", "n": 10, "p": 0.5}, {"c": "Railroad", "n": 2, "p": 0.1}], "annual_count": {"2006": 216, "2007": 91, "2008": 169, "2009": 134, "2010": 158, "2011": 61, "2012": 80, "2013": 51, "2014": 73, "2015": 91, "2016": 75, "2017": 50, "2018": 42, "2019": 41, "2020": 49, "2021": 105, "2022": 87, "2023": 79, "2024": 107, "2025": 126}, "annual_ha": {"2006": 568, "2007": 8, "2008": 195, "2009": 90, "2010": 976, "2011": 80, "2012": 25, "2013": 513, "2014": 4329, "2015": 222, "2016": 137, "2017": 10, "2018": 20, "2019": 10, "2020": 46, "2021": 134, "2022": 128, "2023": 140905, "2024": 389, "2025": 5804}, "ratio_c": 1.1, "ratio_h": 6.34, "mean_c": 94.2, "mean_h": 7729, "rec_c": 104, "rec_h": 49033, "flag_c": false, "flag_h": true, "lag_med": 0.9, "lag_cov": 52.9, "ac_fill": 62.6, "tc_fill": 58.8, "month": {"1": 26, "2": 34, "3": 62, "4": 185, "5": 380, "6": 252, "7": 419, "8": 228, "9": 120, "10": 110, "11": 27, "12": 9}, "peak_yr_h": "2023", "peak_yr_c": "2006"}, "High Level": {"count": 3970, "pct": 14.3, "total_ha": 2328337, "median_ha": 0.2, "p90_ha": 17.7, "p99_ha": 8782.5, "max_ha": 334773, "mean_ha": 586.5, "sizeclass": {"A": 1731, "B": 1575, "C": 372, "D": 129, "E": 163}, "lightning_pct": 47.0, "human_pct": 51.3, "causes": [{"c": "Lightning", "n": 1865, "p": 47.0}, {"c": "Resident", "n": 752, "p": 18.9}, {"c": "Incendiary", "n": 698, "p": 17.6}, {"c": "Agriculture Industry", "n": 189, "p": 4.8}, {"c": "Power Line Industry", "n": 138, "p": 3.5}, {"c": "Recreation", "n": 137, "p": 3.5}, {"c": "Undetermined", "n": 61, "p": 1.5}, {"c": "Other Industry", "n": 36, "p": 0.9}, {"c": "Forest Industry", "n": 31, "p": 0.8}, {"c": "Government", "n": 27, "p": 0.7}, {"c": "Oil & Gas Industry", "n": 26, "p": 0.7}, {"c": "Restart", "n": 7, "p": 0.2}, {"c": "Under Investigation", "n": 2, "p": 0.1}, {"c": "Railroad", "n": 1, "p": 0.0}], "annual_count": {"2006": 168, "2007": 232, "2008": 262, "2009": 203, "2010": 239, "2011": 144, "2012": 250, "2013": 166, "2014": 247, "2015": 333, "2016": 256, "2017": 303, "2018": 247, "2019": 175, "2020": 49, "2021": 88, "2022": 120, "2023": 175, "2024": 185, "2025": 128}, "annual_ha": {"2006": 4474, "2007": 14509, "2008": 2511, "2009": 9008, "2010": 4795, "2011": 11145, "2012": 341418, "2013": 16426, "2014": 1662, "2015": 225866, "2016": 5875, "2017": 26186, "2018": 22907, "2019": 410594, "2020": 133, "2021": 2962, "2022": 22137, "2023": 813468, "2024": 333316, "2025": 58945}, "ratio_c": 0.82, "ratio_h": 3.45, "mean_c": 198.5, "mean_h": 116417, "rec_c": 162.7, "rec_h": 401910, "flag_c": false, "flag_h": true, "lag_med": 0.9, "lag_cov": 78.4, "ac_fill": 51.2, "tc_fill": 35.4, "month": {"1": 15, "2": 6, "3": 17, "4": 454, "5": 942, "6": 943, "7": 853, "8": 395, "9": 164, "10": 148, "11": 19, "12": 10}, "peak_yr_h": "2023", "peak_yr_c": "2015"}, "Slave Lake": {"count": 3739, "pct": 13.4, "total_ha": 1385606, "median_ha": 0.1, "p90_ha": 3.6, "p99_ha": 3274.0, "max_ha": 222837, "mean_ha": 370.6, "sizeclass": {"A": 2191, "B": 1202, "C": 208, "D": 58, "E": 80}, "lightning_pct": 48.9, "human_pct": 45.2, "causes": [{"c": "Lightning", "n": 1827, "p": 48.9}, {"c": "Resident", "n": 810, "p": 21.7}, {"c": "Power Line Industry", "n": 317, "p": 8.5}, {"c": "Undetermined", "n": 198, "p": 5.3}, {"c": "Incendiary", "n": 187, "p": 5.0}, {"c": "Recreation", "n": 182, "p": 4.9}, {"c": "Oil & Gas Industry", "n": 45, "p": 1.2}, {"c": "Forest Industry", "n": 42, "p": 1.1}, {"c": "Other Industry", "n": 35, "p": 0.9}, {"c": "Government", "n": 32, "p": 0.9}, {"c": "Agriculture Industry", "n": 28, "p": 0.7}, {"c": "Under Investigation", "n": 15, "p": 0.4}, {"c": "Railroad", "n": 12, "p": 0.3}, {"c": "Restart", "n": 8, "p": 0.2}, {"c": "Prescribed Fire", "n": 1, "p": 0.0}], "annual_count": {"2006": 233, "2007": 163, "2008": 269, "2009": 236, "2010": 342, "2011": 160, "2012": 158, "2013": 95, "2014": 204, "2015": 265, "2016": 219, "2017": 126, "2018": 166, "2019": 167, "2020": 69, "2021": 167, "2022": 181, "2023": 147, "2024": 156, "2025": 216}, "annual_ha": {"2006": 13028, "2007": 131, "2008": 406, "2009": 7899, "2010": 34143, "2011": 134731, "2012": 785, "2013": 39, "2014": 4418, "2015": 22379, "2016": 2261, "2017": 17711, "2018": 5667, "2019": 284793, "2020": 278, "2021": 6303, "2022": 2082, "2023": 430020, "2024": 39287, "2025": 379245}, "ratio_c": 0.93, "ratio_h": 4.08, "mean_c": 186.9, "mean_h": 69280, "rec_c": 173, "rec_h": 282851, "flag_c": false, "flag_h": true, "lag_med": 0.7, "lag_cov": 73.0, "ac_fill": 45.2, "tc_fill": 40.6, "month": {"1": 36, "2": 25, "3": 49, "4": 378, "5": 847, "6": 834, "7": 841, "8": 411, "9": 130, "10": 105, "11": 47, "12": 23}, "peak_yr_h": "2023", "peak_yr_c": "2010"}, "Fort McMurray": {"count": 2068, "pct": 7.4, "total_ha": 2476700, "median_ha": 0.17, "p90_ha": 47.3, "p99_ha": 23482.3, "max_ha": 577647, "mean_ha": 1197.6, "sizeclass": {"A": 1013, "B": 673, "C": 169, "D": 68, "E": 145}, "lightning_pct": 73.7, "human_pct": 23.0, "causes": [{"c": "Lightning", "n": 1524, "p": 73.7}, {"c": "Recreation", "n": 212, "p": 10.3}, {"c": "Power Line Industry", "n": 70, "p": 3.4}, {"c": "Resident", "n": 69, "p": 3.3}, {"c": "Undetermined", "n": 57, "p": 2.8}, {"c": "Oil & Gas Industry", "n": 47, "p": 2.3}, {"c": "Incendiary", "n": 32, "p": 1.5}, {"c": "Other Industry", "n": 23, "p": 1.1}, {"c": "Government", "n": 13, "p": 0.6}, {"c": "Restart", "n": 8, "p": 0.4}, {"c": "Forest Industry", "n": 8, "p": 0.4}, {"c": "Under Investigation", "n": 3, "p": 0.1}, {"c": "Railroad", "n": 1, "p": 0.0}, {"c": "Agriculture Industry", "n": 1, "p": 0.0}], "annual_count": {"2006": 174, "2007": 114, "2008": 152, "2009": 85, "2010": 108, "2011": 87, "2012": 95, "2013": 93, "2014": 104, "2015": 168, "2016": 123, "2017": 94, "2018": 107, "2019": 80, "2020": 21, "2021": 113, "2022": 117, "2023": 67, "2024": 104, "2025": 62}, "annual_ha": {"2006": 64650, "2007": 88503, "2008": 15044, "2009": 30508, "2010": 40132, "2011": 651964, "2012": 25650, "2013": 1272, "2014": 2888, "2015": 137078, "2016": 497286, "2017": 1350, "2018": 3013, "2019": 38671, "2020": 269, "2021": 41668, "2022": 103828, "2023": 364465, "2024": 288877, "2025": 79585}, "ratio_c": 0.75, "ratio_h": 1.97, "mean_c": 103.4, "mean_h": 123835, "rec_c": 77.7, "rec_h": 244309, "flag_c": false, "flag_h": true, "lag_med": 0.9, "lag_cov": 87.6, "ac_fill": 23.0, "tc_fill": 20.8, "month": {"1": 9, "2": 5, "3": 12, "4": 71, "5": 246, "6": 648, "7": 669, "8": 258, "9": 41, "10": 52, "11": 30, "12": 5}, "peak_yr_h": "2011", "peak_yr_c": "2006"}}};
+const REGIONS = Object.keys(DATA.regions).sort();
+const PROV = DATA.province;
+const fmt = n => n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(0)+'k':(''+Math.round(n));
+const num = n => n.toLocaleString();
+const MONTHS=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const CC = c => c==='Lightning'?'var(--light)':['Resident','Recreation','Incendiary','Agriculture Industry'].includes(c)?'var(--human)':['Undetermined','Under Investigation','Restart'].includes(c)?'#cbbfae':'#9a8a72';
+let current = 'Calgary';
+
+// ---------- region selector ----------
+const sel=document.getElementById('region');
+REGIONS.forEach(r=>{const o=document.createElement('option');o.value=r;o.textContent=r;sel.appendChild(o);});
+sel.value=current;
+sel.onchange=()=>{current=sel.value;document.getElementById('q').placeholder=`Ask me about ${current} wildfires…`;updateCtx();};
+function updateCtx(){const r=DATA.regions[current];document.getElementById('ctx').innerHTML=`· ${num(r.count)} fires · ${r.pct}% of province`;}
+
+// ---------- sparkline ----------
+function sparkSVG(series,color,mark){
+  const ys=Object.keys(series), vals=ys.map(y=>series[y]), max=Math.max(...vals,1);
+  const W=320,H=40,bw=W/vals.length;
+  let bars=vals.map((v,i)=>{const h=Math.max(1,v/max*(H-4));const isM=mark&&ys[i]===mark;
+    return `<rect x="${i*bw+1}" y="${H-h}" width="${bw-2}" height="${h}" fill="${isM?'var(--fire)':color}" opacity="${isM?1:.7}"/>`;}).join('');
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}</svg>`;
+}
+
+// ---------- region detection ----------
+function detectRegion(t){
+  t=t.toLowerCase();
+  for(const r of REGIONS){ if(t.includes(r.toLowerCase())) return r; }
+  if(t.includes('mcmurray')||t.includes('fort mc')) return 'Fort McMurray';
+  if(t.includes('grande')||t.includes('prairie')) return 'Grande Prairie';
+  if(t.includes('lac la')||t.includes('biche')) return 'Lac La Biche';
+  if(t.includes('slave')) return 'Slave Lake';
+  return null;
+}
+const has=(t,arr)=>arr.some(w=>t.includes(w));
+
+// ---------- answer builders ----------
+function overview(r,name){
+  const c=r.causes[0];
+  const profile = r.lightning_pct>=60?'lightning-driven':r.human_pct>=85?'almost entirely human-caused':'mixed lightning &amp; human';
+  return `<h4>${name} — 20-year snapshot</h4>
+   <b>${num(r.count)} fires</b> 2006–2025 (${r.pct}% of the FPA total of ${num(PROV.total_fires)}).<br>
+   Total area burned <b>${fmt(r.total_ha)} ha</b> · median fire <b>${r.median_ha} ha</b> · 90th pct ${r.p90_ha} ha.<br>
+   Cause profile: <b>${profile}</b> — top cause ${c.c} ${c.p}% (${num(c.n)}). Lightning ${r.lightning_pct}%, human-related ${r.human_pct}%.<br>
+   Trend vs its 20-yr norm: ${flagSpan(r,'h')} on area, ${flagSpan(r,'c')} on count.
+   <div class="note">FPA-only. "Human-related" = every cause except Lightning, Undetermined, Under Investigation, Restart.</div>`;
+}
+function flagSpan(r,kind){
+  const ratio=kind==='h'?r.ratio_h:r.ratio_c, flag=kind==='h'?r.flag_h:r.flag_c;
+  return flag?`<span class="flag">▲ ${ratio}× — above norm</span>`:`<span class="calm">${ratio}× — within norm</span>`;
+}
+function causes(r,name){
+  const top=r.causes.slice(0,6);
+  let rows=top.map(c=>`<div class="barrow"><span class="lbl">${c.c}</span>
+    <span class="track"><span class="bar" style="width:${c.p}%;background:${CC(c.c)}"></span></span>
+    <span class="pc">${c.p}% (${num(c.n)})</span></div>`).join('');
+  return `<h4>${name} — cause mix (N = ${num(r.count)})</h4>${rows}
+    <div class="note">Lightning ${r.lightning_pct}% vs human-related ${r.human_pct}% (human = all causes except Lightning/Undetermined/Under&nbsp;Investigation/Restart). Cause-detail fields ACTIVITY_CLASS ${r.ac_fill}% / TRUE_CAUSE ${r.tc_fill}% filled.</div>`;
+}
+function size(r,name){
+  const sc=r.sizeclass, tot=Object.values(sc).reduce((a,b)=>a+b,0);
+  return `<h4>${name} — fire size (N = ${num(r.count)})</h4>
+   Median <b>${r.median_ha} ha</b> · 90th pct <b>${r.p90_ha} ha</b> · 99th pct ${r.p99_ha} ha · largest ${fmt(r.max_ha)} ha · total <b>${fmt(r.total_ha)} ha</b>.<br>
+   Size class: A ${num(sc.A)} · B ${num(sc.B)} · C ${num(sc.C)} · D ${num(sc.D)} · E ${num(sc.E)}.
+   <div class="note">Reported as median + p90 + total because fire size is extremely right-skewed — a bare mean (here ${r.mean_ha} ha) would mislead. SIZE_CLASS is an ordinal A–E bucket, never averaged.</div>`;
+}
+function trend(r,name){
+  return `<h4>${name} — trend 2006–2025</h4>
+   Fire count: 20-yr mean <b>${r.mean_c}/yr</b>, recent 3-yr (2023–25) <b>${r.rec_c}/yr</b> → ${flagSpan(r,'c')}.
+   ${sparkSVG(r.annual_count,'var(--ink)')}
+   Hectares: 20-yr mean <b>${fmt(r.mean_h)}</b>, recent 3-yr <b>${fmt(r.rec_h)}</b> → ${flagSpan(r,'h')}. Peak year ${r.peak_yr_h}.
+   ${sparkSVG(r.annual_ha,'var(--fire)',r.peak_yr_h)}
+   <div class="note">Norm = 20-yr mean annual; flagged at ≥1.3×. Count and area can move differently. Historical record — not a forecast.</div>`;
+}
+function watch(r,name){
+  const both=r.flag_c&&r.flag_h, either=r.flag_c||r.flag_h;
+  let verdict = both?'flagged on <b>both</b> count and area':r.flag_h?'flagged on <b>area burned</b> only':r.flag_c?'flagged on <b>fire count</b> only':'<b>not flagged</b> on either measure';
+  return `<h4>${name} — watch-list status</h4>
+   ${name} is ${verdict}.<br>
+   Area: recent ${fmt(r.rec_h)} vs norm ${fmt(r.mean_h)} → ${flagSpan(r,'h')}<br>
+   Count: recent ${r.rec_c} vs norm ${r.mean_c} → ${flagSpan(r,'c')}
+   <div class="note">Flag = recent-3-yr mean ≥ 1.3× the 20-yr mean annual (count and area computed separately). The analyst owns the call — the dashboard only surfaces the signal.</div>`;
+}
+function season(r,name){
+  const m=r.month, peak=Object.keys(m).reduce((a,b)=>m[b]>m[a]?b:a);
+  const max=Math.max(...Object.values(m));
+  let bars=Object.keys(m).map(k=>`<div class="barrow"><span class="lbl">${MONTHS[k]}</span>
+    <span class="track"><span class="bar" style="width:${100*m[k]/max}%;background:var(--ember,#d98324)"></span></span>
+    <span class="pc">${num(m[k])}</span></div>`).join('');
+  return `<h4>${name} — fires by month (ignition)</h4>${bars}
+    <div class="note">Peak month: ${MONTHS[peak]}. Province-wide the season runs May–August. Based on FIRE_START_DATE.</div>`;
+}
+function response(r,name){
+  if(r.lag_med==null) return `<h4>${name} — response time</h4>No usable timing data for this area.`;
+  return `<h4>${name} — response time</h4>
+   Median lag from report → first suppression: <b>${r.lag_med} h</b>.
+   <div class="note">Computed on ${r.lag_cov}% of ${name} fires that have FIRE_FIGHTING_START_DATE — the remaining ${(100-r.lag_cov).toFixed(1)}% lack the field and are excluded (not assumed). Pair: REPORTED_DATE → FIRE_FIGHTING_START_DATE.</div>`;
+}
+function recommend(r,name){
+  let lever;
+  if(r.lightning_pct>=60) lever=`Lightning drives ${r.lightning_pct}% of ${name}'s fires, so the lever is <b>detection speed and air-tanker reach</b> — prevention has little to grip. ${r.flag_h?'It is above its area norm, so containment capacity matters here.':''}`;
+  else if(r.human_pct>=85) lever=`${name} is <b>${r.human_pct}% human-caused</b> (top cause ${r.causes[0].c} ${r.causes[0].p}%) and fires stay small (median ${r.median_ha} ha). The lever is <b>prevention</b> — education, bans, restrictions — not heavy suppression.`;
+  else lever=`${name} splits roughly even between lightning (${r.lightning_pct}%) and human causes (${r.human_pct}%), so <b>both</b> detection reach and prevention move the needle.`;
+  return `<h4>${name} — where the lever is</h4>${lever}
+   <div class="note">This describes the historical pattern (associated with, not causes). The deployment decision is the analyst's — logged with who/what/why if a flag is overridden.</div>`;
+}
+function compare(a,b){
+  const A=DATA.regions[a],B=DATA.regions[b];
+  return `<h4>${a} vs ${b}</h4>
+   <b>Fires:</b> ${a} ${num(A.count)} (${A.pct}%) · ${b} ${num(B.count)} (${B.pct}%)<br>
+   <b>Total ha:</b> ${a} ${fmt(A.total_ha)} · ${b} ${fmt(B.total_ha)}<br>
+   <b>Median fire:</b> ${a} ${A.median_ha} ha · ${b} ${B.median_ha} ha<br>
+   <b>Lightning:</b> ${a} ${A.lightning_pct}% · ${b} ${B.lightning_pct}%<br>
+   <b>Area trend:</b> ${a} ${flagSpan(A,'h')} · ${b} ${flagSpan(B,'h')}
+   <div class="note">FPA-only. Each area is benchmarked against its own 20-yr norm, not against each other.</div>`;
+}
+function refuse(kind){
+  if(kind==='cost') return `I can't answer that — <b>there is no cost or dollar field</b> in this dataset, so any spend figure would be invented. I can show fire counts, area burned, causes, and response times instead.`;
+  if(kind==='forecast') return `I won't forecast — this is a <b>finalized historical record (2006–2025)</b>, not a predictive model, and the driver of fire severity (fire-weather) isn't in the data. I can tell you how an area compares to its <b>20-year norm</b>, which is the honest planning signal.`;
+  return '';
+}
+
+// ---------- intent routing ----------
+function answer(text){
+  const t=text.toLowerCase().trim();
+  // refusals first
+  if(has(t,['cost','dollar','budget','spend','$','expensive','money'])) return refuse('cost');
+  if(has(t,['forecast','predict','next year','next season','will it','future','2026','2027'])) return refuse('forecast');
+  // region detection / switch
+  const r2=detectRegion(t); if(r2){current=r2; sel.value=r2; updateCtx();}
+  // compare (needs two regions)
+  if(has(t,['compare','versus',' vs',' vs.','than','difference between'])){
+    const found=REGIONS.filter(r=>t.includes(r.toLowerCase()));
+    if(found.length>=2) return compare(found[0],found[1]);
+    if(found.length===1 && found[0]!==current) return compare(current,found[0]);
+    return `Tell me which two areas to compare — e.g. "compare Calgary and High Level".`;
+  }
+  const r=DATA.regions[current];
+  if(has(t,['cause','why do','what start','lightning','human','recreation','arson','incendiary','reason'])) return causes(r,current);
+  if(has(t,['how big','size','hectare','area burn','biggest','largest','median','how large','small'])) return size(r,current);
+  if(has(t,['trend','over time','getting worse','worse','increas','declin','rising','recent','history','year by year'])) return trend(r,current);
+  if(has(t,['watch','flag','above norm','alert','risk','should we worry','hot','priorit'])) return watch(r,current);
+  if(has(t,['month','season','when do','peak','time of year'])) return season(r,current);
+  if(has(t,['response','how fast','lag','suppress','dispatch','arriv','quick'])) return response(r,current);
+  if(has(t,['recommend','prevention or','suppress or','what should','lever','crews','where to','focus','strategy','do about'])) return recommend(r,current);
+  if(has(t,['overview','snapshot','tell me about','summary','about ','profile','describe'])) return overview(r,current);
+  // fallback: if a region was named, give overview
+  if(r2) return overview(r,current);
+  return `I can answer questions about any of the 10 forest areas. Try asking about <b>causes</b>, <b>fire size</b>, <b>trend</b>, <b>watch-list status</b>, <b>seasonality</b>, <b>response time</b>, or <b>what to focus on</b> — or "compare Calgary and High Level". Currently looking at <b>${current}</b>.`;
+}
+
+// ---------- chat plumbing ----------
+const inner=document.getElementById('inner'), chat=document.getElementById('chat');
+function add(role,html){
+  const m=document.createElement('div');m.className='msg '+role;
+  m.innerHTML=`<div class="avatar">${role==='bot'?'🔥':'You'}</div><div class="bubble">${html}</div>`;
+  inner.appendChild(m);chat.scrollTop=chat.scrollHeight;return m;
+}
+function addChips(list){
+  const m=document.createElement('div');m.className='msg bot';
+  m.innerHTML=`<div class="avatar" style="visibility:hidden">·</div><div class="chips">${list.map(q=>`<span class="chip">${q}</span>`).join('')}</div>`;
+  inner.appendChild(m);
+  m.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{submit(c.textContent);});
+  chat.scrollTop=chat.scrollHeight;
+}
+function submit(text){
+  if(!text.trim())return;
+  add('user',text.replace(/</g,'&lt;'));
+  document.getElementById('q').value='';
+  setTimeout(()=>{add('bot',answer(text));},180);
+}
+const qbox=document.getElementById('q');
+document.getElementById('send').onclick=()=>submit(qbox.value);
+qbox.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit(qbox.value);}});
+qbox.addEventListener('input',()=>{qbox.style.height='auto';qbox.style.height=Math.min(qbox.scrollHeight,120)+'px';});
+
+// ---------- greeting ----------
+updateCtx();
+add('bot',`👋 I'm the <b>FireWatch analyst assistant</b>. I answer from the Alberta FPA wildfire record (2006–2025, ${num(PROV.total_fires)} fires across 10 forest areas).<br><br>I'm currently set to <b>Calgary</b> — switch areas with the dropdown below, or just name another area in your question. What would you like to know?`);
+addChips(["Give me a Calgary overview","What causes Calgary's fires?","How big are Calgary's fires?","Is Calgary getting worse?","Should Calgary focus on prevention or suppression?","Compare Calgary and High Level"]);
+</script>
+</body>
+</html>
